@@ -1,121 +1,233 @@
 import 'package:flutter/material.dart';
+import 'package:animations/animations.dart';
 
-void main() {
-  runApp(const MyApp());
-}
+import 'package:piplay_shell/media_session.dart';
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+import 'top_bar.dart';
+import 'bottom_bar.dart';
+import 'main_content.dart';
 
-  // This widget is the root of your application.
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
-      ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
-    );
-  }
-}
+void main() => runApp(const PiPlayApp());
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
+class PiPlayApp extends StatefulWidget {
+  const PiPlayApp({super.key});
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<PiPlayApp> createState() => _PiPlayAppState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class _PiPlayAppState extends State<PiPlayApp> {
+  final MediaSession mediaSession = MediaSession();
 
-  void _incrementCounter() {
+  List<Widget> _moduleHistory = [];
+  List<String> _titleHistory = [];
+
+  bool _topBarOpen = false;
+  bool _leftSidebarOpen = false;
+
+  void _toggleLeftSidebar() {
     setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
+      _leftSidebarOpen = !_leftSidebarOpen;
     });
   }
 
   @override
+  void initState() {
+    super.initState();
+
+    _moduleHistory.add(
+      MainContent(onNavigate: changeModule),
+    );
+
+    _titleHistory.add("Dashboard");
+  }
+
+  Widget get currentModule => _moduleHistory.last;
+  String get currentTitle => _titleHistory.last;
+
+  void changeModule(Widget newModule, String newTitle) {
+    setState(() {
+      _moduleHistory.add(newModule);
+      _titleHistory.add(newTitle);
+    });
+
+    Future.delayed(const Duration(milliseconds: 200), () {
+      if (mounted) {
+        setState(() => _topBarOpen = false);
+      }
+    });
+  }
+
+  void goBack() {
+    if (_moduleHistory.length > 1) {
+      setState(() {
+        _moduleHistory.removeLast();
+        _titleHistory.removeLast();
+        _topBarOpen = false;
+      });
+    }
+  }
+
+  void goHome() {
+    if (_moduleHistory.length > 1) {
+      setState(() {
+        _moduleHistory = [_moduleHistory.first];
+        _titleHistory = [_titleHistory.first];
+        _topBarOpen = false;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
-    return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
+    final bool isSubPage = _moduleHistory.length > 1;
+    const double topBarHeight = 80.0;
+    const double leftSidebarWidth = 300.0;
+
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Container(
+  decoration: const BoxDecoration(
+    image: DecorationImage(
+      image: AssetImage("assets/background.png"),
+      fit: BoxFit.cover,
+    ),
+  ),
+  child: Row(
+    children: [
+      // LEFT SIDEBAR
+      AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
+        width: _leftSidebarOpen ? leftSidebarWidth : 0,
+        color: Colors.black.withValues(alpha: 0.85),
+        child: _leftSidebarOpen ? _buildLeftSidebar() : null,
       ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
+
+      // MAIN AREA
+      Expanded(
         child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
           children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
+            Expanded(
+              child: Stack(
+                children: [
+                  // TOP DRAWER
+                  AnimatedPositioned(
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeInOut,
+                    top: (_topBarOpen && isSubPage) ? 0 : -topBarHeight,
+                    left: 0,
+                    right: 0,
+                    height: topBarHeight,
+                    child: _buildTopTabBar(),
+                  ),
+
+                  // MAIN CONTENT
+                  AnimatedPositioned(
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeInOut,
+                    top: (_topBarOpen && isSubPage) ? topBarHeight : 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: Column(
+                      children: [
+                        TopBar(
+                          onNavigate: changeModule,
+                          onBack: goBack,
+                          onHome: goHome,
+                          title: currentTitle,
+                          isRoot: !isSubPage,
+                        ),
+                        Expanded(
+                          child: PageTransitionSwitcher(
+                            duration: const Duration(milliseconds: 300),
+                            layoutBuilder: (entries) =>
+                                Stack(children: entries),
+                            transitionBuilder: (child, animation, secondary) {
+                              return SharedAxisTransition(
+                                animation: animation,
+                                secondaryAnimation: secondary,
+                                transitionType:
+                                    SharedAxisTransitionType.scaled,
+                                fillColor: Colors.transparent,
+                                child: child,
+                              );
+                            },
+                            child: Material(
+                              key: ValueKey(currentTitle),
+                              color: Colors.transparent,
+                              child: currentModule,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // TOP HANDLE
+                  AnimatedPositioned(
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeInOut,
+                    top: isSubPage
+                        ? (_topBarOpen ? topBarHeight : 0)
+                        : -30,
+                    left: 500,
+                    child: GestureDetector(
+                      onTap: () {
+                        if (isSubPage) {
+                          setState(() => _topBarOpen = !_topBarOpen);
+                        }
+                      },
+                      child: Container(
+                        width: 40,
+                        height: 24,
+                        decoration: const BoxDecoration(
+                          color: Colors.transparent,
+                        ),
+                        child: Icon(
+                          _topBarOpen
+                              ? Icons.keyboard_arrow_up
+                              : Icons.keyboard_arrow_down,
+                          color: Colors.white,
+                          size: 18,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
+
+            BottomBar(onNavigate: changeModule),
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
+    ],
+  ),
+),
+      ),
+    );
+  }
+
+  Widget _buildLeftSidebar() {
+    return const Center(
+      child: Text(
+        "Google Maps / Waydroid SLOT",
+        style: TextStyle(color: Colors.white38),
+      ),
+    );
+  }
+
+  Widget _buildTopTabBar() {
+    return Container(
+      color: Colors.grey,
+      child: const Center(
+        child: Text(
+          "Top Drawer Placeholder",
+          style: TextStyle(color: Colors.white),
+        ),
       ),
     );
   }
